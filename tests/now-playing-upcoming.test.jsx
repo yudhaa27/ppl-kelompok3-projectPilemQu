@@ -242,6 +242,58 @@ describe('TC-05: Pengujian Halaman Now Playing', () => {
     })
     expect(await screen.findByText('Action Horizon')).toBeInTheDocument()
   })
+
+  it('TC-05.7 - mendukung filter rating minimal 7.0, pengurutan judul, dan tautan navigasi ke Upcoming', async () => {
+    const user = userEvent.setup()
+    getNowPlayingMovies.mockResolvedValue({
+      ...mockNowPlayingPage1,
+      results: [
+        {
+          id: 102,
+          title: 'Zebra Drama',
+          poster_path: null,
+          release_date: '2026-12-01',
+          vote_average: 6.2,
+        },
+        {
+          id: 101,
+          title: 'Action Horizon',
+          poster_path: '/action-horizon.jpg',
+          release_date: '2026-12-01',
+          vote_average: 8.4,
+        },
+        {
+          id: 103,
+          title: 'Alpha Cinema',
+          poster_path: '/alpha.jpg',
+          release_date: '2026-12-02',
+          vote_average: 7.5,
+        },
+      ],
+    })
+
+    render(<NowPlaying onSelectMovie={vi.fn()} />)
+
+    await screen.findByText('Zebra Drama')
+
+    await user.click(screen.getByRole('button', { name: /Rating ≥ 7\.0/i }))
+    await waitFor(() => {
+      expect(screen.queryByText('Zebra Drama')).not.toBeInTheDocument()
+    })
+    expect(screen.getByText('Action Horizon')).toBeInTheDocument()
+    expect(screen.getByText('Alpha Cinema')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Judul A–Z' }))
+    const headings = await screen.findAllByRole('heading', { level: 3 })
+    expect(headings.map((el) => el.textContent)).toEqual([
+      'Action Horizon',
+      'Alpha Cinema',
+    ])
+
+    expect(
+      screen.getByRole('link', { name: /Lihat Upcoming/i }),
+    ).toHaveAttribute('href', '#/upcoming')
+  })
 })
 
 describe('TC-06: Pengujian Upcoming Movies', () => {
@@ -371,5 +423,59 @@ describe('TC-06: Pengujian Upcoming Movies', () => {
       expect(getUpcomingMovies).toHaveBeenCalledTimes(2)
     })
     expect(await screen.findByText('Future Odyssey')).toBeInTheDocument()
+  })
+
+  it('TC-06.7 - mendukung filter tanggal rilis tersedia, pengurutan rilis terdekat, dan tautan ke Now Playing', async () => {
+    const user = userEvent.setup()
+    getUpcomingMovies.mockResolvedValue({
+      ...mockUpcomingPage1,
+      results: [
+        {
+          id: 201,
+          title: 'Later Release',
+          poster_path: '/later.jpg',
+          release_date: '2027-01-10',
+          vote_average: 7.0,
+        },
+        {
+          id: 202,
+          title: 'Mystery Untold',
+          poster_path: null,
+          release_date: '',
+          vote_average: 0,
+        },
+        {
+          id: 203,
+          title: 'Soonest Release',
+          poster_path: '/soonest.jpg',
+          release_date: '2026-12-20',
+          vote_average: 8.2,
+        },
+      ],
+    })
+
+    render(<Upcoming onSelectMovie={vi.fn()} />)
+
+    await screen.findByText('Mystery Untold')
+
+    await user.click(
+      screen.getByRole('button', { name: 'Tanggal Rilis Tersedia' }),
+    )
+    await waitFor(() => {
+      expect(screen.queryByText('Mystery Untold')).not.toBeInTheDocument()
+    })
+    expect(screen.getByText('Later Release')).toBeInTheDocument()
+    expect(screen.getByText('Soonest Release')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Rilis Terdekat' }))
+    const headings = await screen.findAllByRole('heading', { level: 3 })
+    expect(headings.map((el) => el.textContent)).toEqual([
+      'Soonest Release',
+      'Later Release',
+    ])
+
+    expect(
+      screen.getByRole('link', { name: /Lihat Now Playing/i }),
+    ).toHaveAttribute('href', '#/now-playing')
   })
 })
