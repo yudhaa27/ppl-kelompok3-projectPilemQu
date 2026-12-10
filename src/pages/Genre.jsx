@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   getGenres,
   getMoviesByGenre,
@@ -15,99 +15,148 @@ export default function Genre() {
   const [selectedGenre, setSelectedGenre] = useState(null)
   const [loadingGenres, setLoadingGenres] = useState(true)
   const [genreError, setGenreError] = useState('')
+  const [genreRetryCount, setGenreRetryCount] = useState(0)
 
   // State Film berdasarkan Genre
   const [movies, setMovies] = useState([])
   const [loadingMovies, setLoadingMovies] = useState(false)
   const [moviesError, setMoviesError] = useState('')
+  const [moviesRetryCount, setMoviesRetryCount] = useState(0)
 
   // State Rekomendasi Film
   const [selectedMovie, setSelectedMovie] = useState(null)
   const [recommendations, setRecommendations] = useState([])
   const [loadingRecs, setLoadingRecs] = useState(false)
   const [recsError, setRecsError] = useState('')
+  const [recsRetryCount, setRecsRetryCount] = useState(0)
 
   const recsSectionRef = useRef(null)
 
-  // 1. Ambil daftar genre saat pertama kali dimuat
-  const fetchGenreList = useCallback(async () => {
-    setLoadingGenres(true)
-    setGenreError('')
-    try {
-      const data = await getGenres()
-      const list = data.genres || []
-      setGenres(list)
-      if (list.length > 0) {
-        setSelectedGenre(list[0])
-      }
-    } catch (err) {
-      setGenreError(err.message || 'Gagal memuat daftar genre.')
-    } finally {
-      setLoadingGenres(false)
-    }
-  }, [])
-
+  // 1. Ambil daftar genre saat pertama kali dimuat atau saat retry
   useEffect(() => {
-    fetchGenreList()
-  }, [fetchGenreList])
+    const controller = new AbortController()
+
+    getGenres({ signal: controller.signal })
+      .then((data) => {
+        const list = data.genres || []
+        setGenres(list)
+        if (list.length > 0) {
+          setSelectedGenre(list[0])
+          setLoadingMovies(true)
+          setMoviesError('')
+        }
+      })
+      .catch((err) => {
+        if (err.name !== 'AbortError') {
+          setGenreError(err.message || 'Gagal memuat daftar genre.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoadingGenres(false)
+        }
+      })
+
+    return () => controller.abort()
+  }, [genreRetryCount])
 
   // 2. Ambil film berdasarkan genre yang dipilih
-  const fetchMoviesForGenre = useCallback(async (genreId) => {
-    if (!genreId) return
-    setLoadingMovies(true)
-    setMoviesError('')
-    try {
-      const data = await getMoviesByGenre(genreId)
-      const results = data.results || []
-      setMovies(results)
-
-      // Otomatis jadikan film pertama sebagai sumber rekomendasi jika ada
-      if (results.length > 0) {
-        setSelectedMovie(results[0])
-      } else {
-        setSelectedMovie(null)
-        setRecommendations([])
-      }
-    } catch (err) {
-      setMoviesError(err.message || 'Gagal memuat film untuk genre ini.')
-    } finally {
-      setLoadingMovies(false)
-    }
-  }, [])
-
   useEffect(() => {
-    if (selectedGenre) {
-      fetchMoviesForGenre(selectedGenre.id)
-    }
-  }, [selectedGenre, fetchMoviesForGenre])
+    if (!selectedGenre?.id) return
+    const controller = new AbortController()
+
+    getMoviesByGenre(selectedGenre.id, 1, { signal: controller.signal })
+      .then((data) => {
+        const results = data.results || []
+        setMovies(results)
+
+        // Otomatis jadikan film pertama sebagai sumber rekomendasi jika ada
+        if (results.length > 0) {
+          setSelectedMovie(results[0])
+          setLoadingRecs(true)
+          setRecsError('')
+        } else {
+          setSelectedMovie(null)
+          setRecommendations([])
+          setLoadingRecs(false)
+          setRecsError('')
+        }
+      })
+      .catch((err) => {
+        if (err.name !== 'AbortError') {
+          setMoviesError(err.message || 'Gagal memuat film untuk genre ini.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoadingMovies(false)
+        }
+      })
+
+    return () => controller.abort()
+  }, [selectedGenre, moviesRetryCount])
 
   // 3. Ambil rekomendasi film berdasarkan selectedMovie
-  const fetchRecommendationsForMovie = useCallback(async (movie) => {
-    if (!movie?.id) return
-    setLoadingRecs(true)
-    setRecsError('')
-    try {
-      const data = await getMovieRecommendations(movie.id)
-      setRecommendations(data.results || [])
-    } catch (err) {
-      setRecsError(err.message || 'Gagal memuat rekomendasi film.')
-    } finally {
-      setLoadingRecs(false)
-    }
-  }, [])
-
   useEffect(() => {
-    if (selectedMovie) {
-      fetchRecommendationsForMovie(selectedMovie)
-    }
-  }, [selectedMovie, fetchRecommendationsForMovie])
+    if (!selectedMovie?.id) return
+    const controller = new AbortController()
+
+    getMovieRecommendations(selectedMovie.id, 1, { signal: controller.signal })
+      .then((data) => {
+        setRecommendations(data.results || [])
+      })
+      .catch((err) => {
+        if (err.name !== 'AbortError') {
+          setRecsError(err.message || 'Gagal memuat rekomendasi film.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoadingRecs(false)
+        }
+      })
+
+    return () => controller.abort()
+  }, [selectedMovie, recsRetryCount])
+
+  // Handler retry dan pemilihan genre/film
+  const handleRetryGenres = () => {
+    setLoadingGenres(true)
+    setGenreError('')
+    setGenreRetryCount((c) => c + 1)
+  }
+
+  const handleSelectGenre = (genre) => {
+    if (selectedGenre?.id === genre.id) return
+    setSelectedGenre(genre)
+    setLoadingMovies(true)
+    setMoviesError('')
+  }
+
+  const handleRetryMovies = () => {
+    if (!selectedGenre?.id) return
+    setLoadingMovies(true)
+    setMoviesError('')
+    setMoviesRetryCount((c) => c + 1)
+  }
 
   // Handler saat user memilih film untuk melihat rekomendasi
   const handleSelectMovieForRecs = (movie, shouldScroll = false) => {
-    setSelectedMovie(movie)
+    if (selectedMovie?.id !== movie?.id) {
+      setSelectedMovie(movie)
+      setLoadingRecs(true)
+      setRecsError('')
+    }
     if (shouldScroll && recsSectionRef.current) {
       recsSectionRef.current.scrollIntoView({ behavior: 'smooth' })
     }
+  }
+
+  const handleRetryRecs = () => {
+    if (!selectedMovie?.id) return
+    setLoadingRecs(true)
+    setRecsError('')
+    setRecsRetryCount((c) => c + 1)
   }
 
   return (
@@ -127,7 +176,7 @@ export default function Genre() {
       {/* Loading & Error Daftar Genre */}
       {loadingGenres && <Loading message="Memuat daftar genre..." />}
       {genreError && (
-        <ErrorMessage message={genreError} onRetry={fetchGenreList} />
+        <ErrorMessage message={genreError} onRetry={handleRetryGenres} />
       )}
 
       {/* Daftar Genre Chips/Buttons */}
@@ -140,7 +189,7 @@ export default function Genre() {
                 key={genre.id}
                 type="button"
                 className={`genre-chip ${isActive ? 'active' : ''}`}
-                onClick={() => setSelectedGenre(genre)}
+                onClick={() => handleSelectGenre(genre)}
               >
                 {genre.name}
               </button>
@@ -171,7 +220,7 @@ export default function Genre() {
         {moviesError && (
           <ErrorMessage
             message={moviesError}
-            onRetry={() => fetchMoviesForGenre(selectedGenre?.id)}
+            onRetry={handleRetryMovies}
           />
         )}
 
@@ -248,7 +297,7 @@ export default function Genre() {
         {recsError && (
           <ErrorMessage
             message={recsError}
-            onRetry={() => fetchRecommendationsForMovie(selectedMovie)}
+            onRetry={handleRetryRecs}
           />
         )}
 
