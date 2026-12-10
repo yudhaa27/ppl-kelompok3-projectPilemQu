@@ -27,7 +27,7 @@ jobs:
           cache: 'npm'
 
       - name: Install Dependencies
-        id:install
+        id: install
         run: npm ci
 
       - name: Security Audit
