@@ -9,7 +9,7 @@ import {
   getImageUrl,
 } from '../src/services/tmdb'
 
-vi.mock('../services/tmdb', () => ({
+vi.mock('../src/services/tmdb', () => ({
   getGenres: vi.fn(),
   getMoviesByGenre: vi.fn(),
   getMovieRecommendations: vi.fn(),
@@ -145,7 +145,7 @@ describe('Fitur Genre & Recommendations — PilemQu', () => {
       await within(genreSection).findByText('Film Action A'),
     ).toBeInTheDocument()
     expect(
-      within(genreSection).getByRole('heading', { level: 3 }),
+      within(genreSection).getByRole('heading', { level: 3, name: /Film Genre:/i }),
     ).toHaveTextContent('Film Genre: Action')
 
     // 3. Simulasikan perpindahan ke Genre B (Comedy, ID 35)
@@ -168,7 +168,7 @@ describe('Fitur Genre & Recommendations — PilemQu', () => {
       await within(genreSection).findByText('Film Comedy B'),
     ).toBeInTheDocument()
     expect(
-      within(genreSection).getByRole('heading', { level: 3 }),
+      within(genreSection).getByRole('heading', { level: 3, name: /Film Genre:/i }),
     ).toHaveTextContent('Film Genre: Comedy')
     expect(
       within(genreSection).queryByText('Film Action A'),
