@@ -79,17 +79,32 @@ function MovieCatalog({
   useEffect(() => {
     let ignore = false
 
-    fetcher(page)
+    Promise.resolve()
+      .then(() => fetcher(page))
       .then((data) => {
         if (ignore) return
-        setMovies(data.results || [])
-        setTotalPages(Math.max(1, Math.min(data.total_pages || 1, MAX_TMDB_PAGE)))
-        setDateRange(formatDateRange(data.dates))
+
+        const results = Array.isArray(data?.results)
+          ? data.results
+          : []
+
+        setMovies(results)
+        setTotalPages(
+          Math.max(
+            1,
+            Math.min(data?.total_pages || 1, MAX_TMDB_PAGE),
+          ),
+        )
+        setDateRange(formatDateRange(data?.dates))
         setActiveSlide(0)
       })
       .catch((err) => {
         if (ignore) return
-        setError(err.message || 'Gagal memuat daftar film.')
+
+        setMovies([])
+        setTotalPages(1)
+        setDateRange('')
+        setError(err?.message || 'Gagal memuat daftar film.')
       })
       .finally(() => {
         if (ignore) return
