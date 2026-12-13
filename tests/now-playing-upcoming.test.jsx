@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import NowPlaying from '../src/pages/NowPlaying'
@@ -114,6 +114,7 @@ const mockUpcomingPage2 = {
 describe('TC-05: Pengujian Halaman Now Playing', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    getNowPlayingMovies.mockReset()
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   })
 
@@ -140,22 +141,28 @@ describe('TC-05: Pengujian Halaman Now Playing', () => {
 
     render(<NowPlaying onSelectMovie={vi.fn()} />)
 
-    expect(await screen.findByText('Action Horizon')).toBeInTheDocument()
-    expect(screen.getByText('Midnight Drama')).toBeInTheDocument()
+    const firstCardHeading = await screen.findByRole('heading', {
+      level: 3,
+      name: 'Action Horizon',
+    })
+    const movieGrid = within(firstCardHeading.closest('.movie-grid'))
+
+    expect(movieGrid.getByText('Action Horizon')).toBeInTheDocument()
+    expect(movieGrid.getByText('Midnight Drama')).toBeInTheDocument()
     expect(getNowPlayingMovies).toHaveBeenCalledTimes(1)
     expect(getNowPlayingMovies).toHaveBeenCalledWith(1)
 
-    const posterImg = screen.getByAltText('Action Horizon')
+    const posterImg = movieGrid.getByAltText('Action Horizon')
     expect(posterImg).toHaveAttribute(
       'src',
       'https://image.tmdb.org/t/p/w500/action-horizon.jpg',
     )
-    expect(screen.getByText('No Poster Available')).toBeInTheDocument()
+    expect(movieGrid.getByText('No Poster Available')).toBeInTheDocument()
 
-    expect(screen.getByText('2026')).toBeInTheDocument()
-    expect(screen.getByText('Unknown')).toBeInTheDocument()
-    expect(screen.getByText('8.4')).toBeInTheDocument()
-    expect(screen.getByText('TBA')).toBeInTheDocument()
+    expect(movieGrid.getByText('2026')).toBeInTheDocument()
+    expect(movieGrid.getByText('Unknown')).toBeInTheDocument()
+    expect(movieGrid.getByText('8.4')).toBeInTheDocument()
+    expect(movieGrid.getByText('TBA')).toBeInTheDocument()
 
     const expectedPeriod = `${formatExpectedDate('2026-11-20')} – ${formatExpectedDate('2026-12-15')}`
     expect(screen.getByText(`Periode: ${expectedPeriod}`)).toBeInTheDocument()
@@ -169,7 +176,10 @@ describe('TC-05: Pengujian Halaman Now Playing', () => {
 
     render(<NowPlaying onSelectMovie={handleSelectMovie} />)
 
-    const movieTitle = await screen.findByText('Action Horizon')
+    const movieTitle = await screen.findByRole('heading', {
+      level: 3,
+      name: 'Action Horizon',
+    })
     await user.click(movieTitle.closest('a'))
 
     expect(handleSelectMovie).toHaveBeenCalledTimes(1)
@@ -185,7 +195,7 @@ describe('TC-05: Pengujian Halaman Now Playing', () => {
 
     render(<NowPlaying onSelectMovie={vi.fn()} />)
 
-    await screen.findByText('Action Horizon')
+    await screen.findByRole('heading', { level: 3, name: 'Action Horizon' })
 
     const prevButton = screen.getByRole('button', { name: /Sebelumnya/i })
     const nextButton = screen.getByRole('button', { name: /Berikutnya/i })
@@ -195,7 +205,9 @@ describe('TC-05: Pengujian Halaman Now Playing', () => {
 
     await user.click(nextButton)
 
-    expect(await screen.findByText('Second Wave')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'Second Wave' }),
+    ).toBeInTheDocument()
     expect(getNowPlayingMovies).toHaveBeenNthCalledWith(2, 2)
     expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
     expect(screen.getByRole('button', { name: /Sebelumnya/i })).toBeEnabled()
@@ -203,7 +215,9 @@ describe('TC-05: Pengujian Halaman Now Playing', () => {
 
     await user.click(screen.getByRole('button', { name: /Sebelumnya/i }))
 
-    expect(await screen.findByText('Action Horizon')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'Action Horizon' }),
+    ).toBeInTheDocument()
     expect(getNowPlayingMovies).toHaveBeenNthCalledWith(3, 1)
   })
 
@@ -240,13 +254,80 @@ describe('TC-05: Pengujian Halaman Now Playing', () => {
     await waitFor(() => {
       expect(getNowPlayingMovies).toHaveBeenCalledTimes(2)
     })
-    expect(await screen.findByText('Action Horizon')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'Action Horizon' }),
+    ).toBeInTheDocument()
+  })
+
+  it('TC-05.7 - mendukung filter rating, pengurutan judul, pencarian lokal, dan tautan ke Upcoming', async () => {
+    const user = userEvent.setup()
+    getNowPlayingMovies.mockResolvedValue({
+      ...mockNowPlayingPage1,
+      results: [
+        {
+          id: 102,
+          title: 'Zebra Drama',
+          poster_path: null,
+          release_date: '2026-12-01',
+          vote_average: 6.2,
+        },
+        {
+          id: 101,
+          title: 'Action Horizon',
+          poster_path: '/action-horizon.jpg',
+          release_date: '2026-12-01',
+          vote_average: 8.4,
+        },
+        {
+          id: 103,
+          title: 'Alpha Cinema',
+          poster_path: '/alpha.jpg',
+          release_date: '2026-12-02',
+          vote_average: 7.5,
+        },
+      ],
+    })
+
+    render(<NowPlaying onSelectMovie={vi.fn()} />)
+
+    await screen.findByRole('heading', { level: 3, name: 'Zebra Drama' })
+
+    await user.click(screen.getByRole('button', { name: /Rating ≥ 7\.0/i }))
+    expect(
+      screen.queryByRole('heading', { level: 3, name: 'Zebra Drama' }),
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Judul A–Z' }))
+    const sortedHeadings = screen.getAllByRole('heading', { level: 3 })
+    expect(sortedHeadings.map((el) => el.textContent)).toEqual([
+      'Action Horizon',
+      'Alpha Cinema',
+    ])
+
+    await user.type(
+      screen.getByPlaceholderText('Cari judul di Now Playing...'),
+      'Alpha',
+    )
+    expect(
+      screen.queryByRole('heading', { level: 3, name: 'Action Horizon' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Alpha Cinema' }),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Reset Filter' }))
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(3)
+
+    expect(
+      screen.getByRole('link', { name: /Lihat Upcoming/i }),
+    ).toHaveAttribute('href', '#/upcoming')
   })
 })
 
 describe('TC-06: Pengujian Upcoming Movies', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    getUpcomingMovies.mockReset()
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   })
 
@@ -273,24 +354,30 @@ describe('TC-06: Pengujian Upcoming Movies', () => {
 
     render(<Upcoming onSelectMovie={vi.fn()} />)
 
-    expect(await screen.findByText('Future Odyssey')).toBeInTheDocument()
-    expect(screen.getByText('Mystery Untold')).toBeInTheDocument()
+    const firstCardHeading = await screen.findByRole('heading', {
+      level: 3,
+      name: 'Future Odyssey',
+    })
+    const movieGrid = within(firstCardHeading.closest('.movie-grid'))
+
+    expect(movieGrid.getByText('Future Odyssey')).toBeInTheDocument()
+    expect(movieGrid.getByText('Mystery Untold')).toBeInTheDocument()
     expect(getUpcomingMovies).toHaveBeenCalledTimes(1)
     expect(getUpcomingMovies).toHaveBeenCalledWith(1)
 
-    const posterImg = screen.getByAltText('Future Odyssey')
+    const posterImg = movieGrid.getByAltText('Future Odyssey')
     expect(posterImg).toHaveAttribute(
       'src',
       'https://image.tmdb.org/t/p/w500/future-odyssey.jpg',
     )
-    expect(screen.getByText('No Poster Available')).toBeInTheDocument()
+    expect(movieGrid.getByText('No Poster Available')).toBeInTheDocument()
 
     expect(
-      screen.getByText(formatExpectedDate('2026-12-25')),
+      movieGrid.getByText(formatExpectedDate('2026-12-25')),
     ).toBeInTheDocument()
-    expect(screen.getByText('Tanggal belum tersedia')).toBeInTheDocument()
-    expect(screen.getByText('7.8')).toBeInTheDocument()
-    expect(screen.getByText('TBA')).toBeInTheDocument()
+    expect(movieGrid.getByText('Tanggal belum tersedia')).toBeInTheDocument()
+    expect(movieGrid.getByText('7.8')).toBeInTheDocument()
+    expect(movieGrid.getByText('TBA')).toBeInTheDocument()
 
     const expectedPeriod = `${formatExpectedDate('2026-12-15')} – ${formatExpectedDate('2027-01-10')}`
     expect(screen.getByText(`Periode: ${expectedPeriod}`)).toBeInTheDocument()
@@ -304,7 +391,10 @@ describe('TC-06: Pengujian Upcoming Movies', () => {
 
     render(<Upcoming onSelectMovie={handleSelectMovie} />)
 
-    const movieTitle = await screen.findByText('Future Odyssey')
+    const movieTitle = await screen.findByRole('heading', {
+      level: 3,
+      name: 'Future Odyssey',
+    })
     await user.click(movieTitle.closest('a'))
 
     expect(handleSelectMovie).toHaveBeenCalledTimes(1)
@@ -320,11 +410,13 @@ describe('TC-06: Pengujian Upcoming Movies', () => {
 
     render(<Upcoming onSelectMovie={vi.fn()} />)
 
-    await screen.findByText('Future Odyssey')
+    await screen.findByRole('heading', { level: 3, name: 'Future Odyssey' })
 
     await user.click(screen.getByRole('button', { name: /Berikutnya/i }))
 
-    expect(await screen.findByText('New Year Premiere')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'New Year Premiere' }),
+    ).toBeInTheDocument()
     expect(getUpcomingMovies).toHaveBeenNthCalledWith(2, 2)
     expect(screen.getByText('Halaman 2 dari 3')).toBeInTheDocument()
     expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
@@ -333,7 +425,9 @@ describe('TC-06: Pengujian Upcoming Movies', () => {
 
     await user.click(screen.getByRole('button', { name: /Sebelumnya/i }))
 
-    expect(await screen.findByText('Future Odyssey')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'Future Odyssey' }),
+    ).toBeInTheDocument()
     expect(getUpcomingMovies).toHaveBeenNthCalledWith(3, 1)
   })
 
@@ -370,6 +464,60 @@ describe('TC-06: Pengujian Upcoming Movies', () => {
     await waitFor(() => {
       expect(getUpcomingMovies).toHaveBeenCalledTimes(2)
     })
-    expect(await screen.findByText('Future Odyssey')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'Future Odyssey' }),
+    ).toBeInTheDocument()
+  })
+
+  it('TC-06.7 - mendukung filter jadwal rilis pasti, pengurutan rilis terdekat, dan tautan ke Now Playing', async () => {
+    const user = userEvent.setup()
+    getUpcomingMovies.mockResolvedValue({
+      ...mockUpcomingPage1,
+      results: [
+        {
+          id: 201,
+          title: 'Later Release',
+          poster_path: '/later.jpg',
+          release_date: '2027-01-10',
+          vote_average: 7.0,
+        },
+        {
+          id: 202,
+          title: 'Mystery Untold',
+          poster_path: null,
+          release_date: '',
+          vote_average: 0,
+        },
+        {
+          id: 203,
+          title: 'Soonest Release',
+          poster_path: '/soonest.jpg',
+          release_date: '2026-12-20',
+          vote_average: 8.2,
+        },
+      ],
+    })
+
+    render(<Upcoming onSelectMovie={vi.fn()} />)
+
+    await screen.findByRole('heading', { level: 3, name: 'Mystery Untold' })
+
+    await user.click(
+      screen.getByRole('button', { name: 'Jadwal Rilis Pasti' }),
+    )
+    expect(
+      screen.queryByRole('heading', { level: 3, name: 'Mystery Untold' }),
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Rilis Terdekat' }))
+    const sortedHeadings = screen.getAllByRole('heading', { level: 3 })
+    expect(sortedHeadings.map((el) => el.textContent)).toEqual([
+      'Soonest Release',
+      'Later Release',
+    ])
+
+    expect(
+      screen.getByRole('link', { name: /Lihat Now Playing/i }),
+    ).toHaveAttribute('href', '#/now-playing')
   })
 })
