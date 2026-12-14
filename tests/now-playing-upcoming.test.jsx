@@ -322,6 +322,77 @@ describe('TC-05: Pengujian Halaman Now Playing', () => {
       screen.getByRole('link', { name: /Lihat Upcoming/i }),
     ).toHaveAttribute('href', '#/upcoming')
   })
+
+  it('TC-05.8 - mendukung filter genre, bahasa, kombinasi multi-filter, sort Z–A, dan mode tampilan Daftar', async () => {
+    const user = userEvent.setup()
+    getNowPlayingMovies.mockResolvedValue({
+      ...mockNowPlayingPage1,
+      results: [
+        {
+          id: 101,
+          title: 'Action Horizon',
+          poster_path: '/action-horizon.jpg',
+          release_date: '2026-12-01',
+          vote_average: 8.4,
+          popularity: 120,
+          genre_ids: [28, 12],
+          original_language: 'en',
+          overview: 'Film aksi penuh petualangan.',
+        },
+        {
+          id: 102,
+          title: 'Drama Nusantara',
+          poster_path: null,
+          release_date: '2026-12-03',
+          vote_average: 7.8,
+          popularity: 65,
+          genre_ids: [18],
+          original_language: 'id',
+          overview: 'Kisah drama Indonesia.',
+        },
+        {
+          id: 103,
+          title: 'Sci-Fi Pulse',
+          poster_path: '/scifi.jpg',
+          release_date: '2026-12-05',
+          vote_average: 7.4,
+          popularity: 30,
+          genre_ids: [28, 878],
+          original_language: 'en',
+          overview: '',
+        },
+      ],
+    })
+
+    render(<NowPlaying onSelectMovie={vi.fn()} />)
+
+    await screen.findByRole('heading', { level: 3, name: 'Action Horizon' })
+
+    await user.selectOptions(screen.getByLabelText('Filter Genre'), '28')
+    expect(
+      screen.queryByRole('heading', { level: 3, name: 'Drama Nusantara' }),
+    ).not.toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText('Urutkan Film'), 'title-desc')
+    expect(
+      screen.getAllByRole('heading', { level: 3 }).map((el) => el.textContent),
+    ).toEqual(['Sci-Fi Pulse', 'Action Horizon'])
+
+    await user.click(screen.getByRole('button', { name: '🔥 Populer' }))
+    expect(
+      screen.queryByRole('heading', { level: 3, name: 'Sci-Fi Pulse' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Action Horizon' }),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Daftar/i }))
+    const showcaseList = screen.getByLabelText('Daftar film mode showcase')
+    expect(showcaseList).toBeInTheDocument()
+    expect(
+      within(showcaseList).getByText('Film aksi penuh petualangan.'),
+    ).toBeInTheDocument()
+  })
 })
 
 describe('TC-06: Pengujian Upcoming Movies', () => {
@@ -519,5 +590,87 @@ describe('TC-06: Pengujian Upcoming Movies', () => {
     expect(
       screen.getByRole('link', { name: /Lihat Now Playing/i }),
     ).toHaveAttribute('href', '#/now-playing')
+  })
+
+  it('TC-06.8 - mendukung kombinasi filter Upcoming, sort Rilis Terjauh, filter bahasa, dan mode tampilan Daftar', async () => {
+    const user = userEvent.setup()
+    getUpcomingMovies.mockResolvedValue({
+      ...mockUpcomingPage1,
+      results: [
+        {
+          id: 201,
+          title: 'Early Korean Thriller',
+          poster_path: '/ko.jpg',
+          backdrop_path: '/ko-bg.jpg',
+          release_date: '2026-12-22',
+          vote_average: 7.9,
+          popularity: 95,
+          genre_ids: [53],
+          original_language: 'ko',
+          overview: 'Ketegangan dari Seoul.',
+        },
+        {
+          id: 202,
+          title: 'Late Global Sci-Fi',
+          poster_path: '/en.jpg',
+          backdrop_path: null,
+          release_date: '2027-02-14',
+          vote_average: 7.4,
+          popularity: 80,
+          genre_ids: [878],
+          original_language: 'en',
+          overview: 'Eksplorasi luar angkasa.',
+        },
+        {
+          id: 203,
+          title: 'Mid Global Drama',
+          poster_path: '/en2.jpg',
+          backdrop_path: '/en2-bg.jpg',
+          release_date: '2027-01-18',
+          vote_average: 8.1,
+          popularity: 110,
+          genre_ids: [18],
+          original_language: 'en',
+          overview: 'Drama keluarga modern.',
+        },
+      ],
+    })
+
+    render(<Upcoming onSelectMovie={vi.fn()} />)
+
+    await screen.findByRole('heading', {
+      level: 3,
+      name: 'Early Korean Thriller',
+    })
+
+    await user.selectOptions(screen.getByLabelText('Filter Bahasa'), 'en')
+    expect(
+      screen.queryByRole('heading', {
+        level: 3,
+        name: 'Early Korean Thriller',
+      }),
+    ).not.toBeInTheDocument()
+
+    await user.selectOptions(
+      screen.getByLabelText('Urutkan Film'),
+      'release-desc',
+    )
+    expect(
+      screen.getAllByRole('heading', { level: 3 }).map((el) => el.textContent),
+    ).toEqual(['Late Global Sci-Fi', 'Mid Global Drama'])
+
+    await user.click(screen.getByRole('button', { name: /Punya Backdrop/i }))
+    expect(
+      screen.queryByRole('heading', { level: 3, name: 'Late Global Sci-Fi' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Mid Global Drama' }),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Daftar/i }))
+    expect(
+      screen.getByLabelText('Daftar film mode showcase'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Drama keluarga modern.')).toBeInTheDocument()
   })
 })
