@@ -25,6 +25,7 @@ const MOCK_SEARCH_RESPONSE = {
       poster_path: '/inception-poster.jpg',
       release_date: '2010-07-16',
       vote_average: 8.4,
+      genre_ids: [28, 878],
     },
     {
       id: 99999,
@@ -32,6 +33,7 @@ const MOCK_SEARCH_RESPONSE = {
       poster_path: null,
       release_date: '2011-01-10',
       vote_average: 0,
+      genre_ids: [99],
     },
   ],
 }
@@ -238,6 +240,57 @@ describe('TC-01: Pengujian Fitur Movie Search', () => {
       expect(searchMovies).toHaveBeenCalledTimes(2)
     })
     expect(await screen.findByText('Inception')).toBeInTheDocument()
+  })
+
+  it('TC-01.7: menyaring hasil pencarian berdasarkan genre, tahun rilis, dan rating serta dapat di-reset', async () => {
+    const user = userEvent.setup()
+
+    searchMovies.mockResolvedValueOnce(MOCK_SEARCH_RESPONSE)
+
+    render(<Search query="Inception" page={1} onSearch={vi.fn()} />)
+
+    expect(await screen.findByText('Inception')).toBeInTheDocument()
+    expect(
+      screen.getByText('Inception: Behind the Scenes'),
+    ).toBeInTheDocument()
+
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: /filter rating/i }),
+      '8',
+    )
+
+    expect(screen.getByText('Inception')).toBeInTheDocument()
+    expect(
+      screen.queryByText('Inception: Behind the Scenes'),
+    ).not.toBeInTheDocument()
+
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: /filter genre/i }),
+      '28',
+    )
+
+    expect(screen.getByText('Inception')).toBeInTheDocument()
+    expect(
+      screen.queryByText('Inception: Behind the Scenes'),
+    ).not.toBeInTheDocument()
+
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: /filter tahun rilis/i }),
+      '2025',
+    )
+
+    expect(
+      screen.getByText(/tidak ada film yang cocok dengan filter/i),
+    ).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', { name: /tampilkan semua hasil/i }),
+    )
+
+    expect(screen.getByText('Inception')).toBeInTheDocument()
+    expect(
+      screen.getByText('Inception: Behind the Scenes'),
+    ).toBeInTheDocument()
   })
 })
 
