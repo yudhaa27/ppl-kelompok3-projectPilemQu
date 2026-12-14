@@ -55,6 +55,45 @@ const MOCK_MOVIE_DETAIL = {
     { id: 878, name: 'Science Fiction' },
   ],
   production_countries: [{ iso_3166_1: 'US', name: 'United States of America' }],
+  production_companies: [
+    {
+      id: 923,
+      name: 'Legendary Entertainment',
+      logo_path: '/legendary.png',
+      origin_country: 'US',
+    },
+    {
+      id: 9996,
+      name: 'Syncopy',
+      logo_path: null,
+      origin_country: 'GB',
+    },
+  ],
+  credits: {
+    crew: [
+      {
+        id: 525,
+        name: 'Christopher Nolan',
+        job: 'Director',
+        department: 'Directing',
+        profile_path: '/nolan.jpg',
+      },
+      {
+        id: 525,
+        name: 'Christopher Nolan',
+        job: 'Writer',
+        department: 'Writing',
+        profile_path: '/nolan.jpg',
+      },
+      {
+        id: 526,
+        name: 'Emma Thomas',
+        job: 'Producer',
+        department: 'Production',
+        profile_path: null,
+      },
+    ],
+  },
 }
 
 describe('TC-01: Pengujian Fitur Movie Search', () => {
@@ -251,6 +290,22 @@ describe('TC-02: Pengujian Fitur Movie Detail Page', () => {
     expect(screen.getAllByText('2j 28m').length).toBeGreaterThan(0)
     expect(screen.getByText('United States of America')).toBeInTheDocument()
     expect(
+      screen.getByRole('heading', { name: 'Sutradara' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Penulis Skenario' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Produser' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Rumah Produksi' }),
+    ).toBeInTheDocument()
+    expect(screen.getAllByText('Christopher Nolan').length).toBe(2)
+    expect(screen.getByText('Emma Thomas')).toBeInTheDocument()
+    expect(screen.getByText('Legendary Entertainment')).toBeInTheDocument()
+    expect(screen.getByText('Syncopy')).toBeInTheDocument()
+    expect(
       screen.getByRole('heading', { name: /rekomendasi film/i }),
     ).toBeInTheDocument()
 
@@ -260,11 +315,25 @@ describe('TC-02: Pengujian Fitur Movie Detail Page', () => {
       'https://image.tmdb.org/t/p/w500/inception-poster.jpg',
     )
 
+    await user.click(screen.getByRole('tab', { name: 'Rumah Produksi' }))
+    expect(
+      screen.queryByRole('heading', { name: 'Sutradara' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('Legendary Entertainment')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: 'Tim Kreatif' }))
+    expect(
+      screen.getByRole('heading', { name: 'Sutradara' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('Legendary Entertainment'),
+    ).not.toBeInTheDocument()
+
     await user.click(screen.getByRole('button', { name: /kembali/i }))
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
-  it('TC-02.2: menampilkan fallback saat poster, backdrop, sinopsis, dan durasi tidak tersedia', async () => {
+  it('TC-02.2: menampilkan fallback saat poster, backdrop, sinopsis, durasi, kru, dan rumah produksi tidak tersedia', async () => {
     getMovieDetail.mockResolvedValueOnce({
       id: 101,
       title: 'Film Tanpa Aset',
@@ -279,6 +348,8 @@ describe('TC-02: Pengujian Fitur Movie Detail Page', () => {
       original_language: '',
       genres: [],
       production_countries: [],
+      production_companies: [],
+      credits: { crew: [] },
     })
 
     render(<MovieDetail movieId="101" onBack={vi.fn()} />)
@@ -293,6 +364,18 @@ describe('TC-02: Pengujian Fitur Movie Detail Page', () => {
     expect(screen.getByText('Belum tersedia')).toBeInTheDocument()
     expect(screen.getByText('Tidak diketahui')).toBeInTheDocument()
     expect(screen.getByText('Tidak tersedia')).toBeInTheDocument()
+    expect(
+      screen.getByText('Informasi sutradara belum tersedia.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Informasi penulis skenario belum tersedia.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Informasi produser belum tersedia.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Informasi rumah produksi belum tersedia.'),
+    ).toBeInTheDocument()
   })
 
   it('TC-02.3: menampilkan error state saat gagal mengambil detail film dan mendukung retry', async () => {

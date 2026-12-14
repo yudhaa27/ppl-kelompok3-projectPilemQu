@@ -118,7 +118,10 @@ export function getMovieDetail(movieId, options = {}) {
     return Promise.reject(new Error('ID film tidak valid.'))
   }
 
-  return fetchFromTMDB(`/movie/${encodeURIComponent(movieId)}`, options)
+  return fetchFromTMDB(
+    `/movie/${encodeURIComponent(movieId)}?append_to_response=credits`,
+    options,
+  )
 }
 
 // FR-07: Genre list
